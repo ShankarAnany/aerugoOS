@@ -1,0 +1,21 @@
+[package]
+name = "aerugo_os"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+
+# disable unwinding panics and default to abort
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+
+
+# disable irrelevant test mode errors
+[[bin]]
+name = "aerugo_os"
+test = false
+bench = false
