@@ -1,9 +1,12 @@
-// To get the test log in the terminal after QEMU exits, we use Port-mapped i/o
+/*
+ * To get the test log in the terminal after QEMU exits, uses Port-mapped i/o
+ */
 
 use uart_16550::{Config, Uart16550Tty, backend::PioBackend};
 use spin::Mutex;
 use lazy_static::lazy_static;
 
+// initialized a public Writer instance for serial interface, locked using spinlock
 lazy_static! {
     pub static ref SERIAL1: Mutex<Uart16550Tty<PioBackend>> = Mutex::new(unsafe {
         Uart16550Tty::new_port(0x3F8, Config::default())
@@ -11,13 +14,16 @@ lazy_static! {
     });
 }
 
+/*
+ * macros for serial_print!() & serial_println!()
+ */
+
 #[doc(hidden)]
 pub fn _print(args: ::core::fmt::Arguments) {
     use core::fmt::Write;
     SERIAL1.lock().write_fmt(args).expect("Printing to serial failed");
 }
 
-/// Prints to the host through the serial interface.
 #[macro_export]
 macro_rules! serial_print {
     ($($arg:tt)*) => {
@@ -25,7 +31,6 @@ macro_rules! serial_print {
     };
 }
 
-/// Prints to the host through the serial interface, appending a newline.
 #[macro_export]
 macro_rules! serial_println {
     () => ($crate::serial_print!("\n"));

@@ -1,9 +1,17 @@
+/*
+ * implementation of a VGA buffer, and write methods for it
+ */
+
 use core::fmt;
 use volatile::Volatile;
 use lazy_static::lazy_static;
 use spin::Mutex;
 
-// a global instance that can be used in other files
+
+/*
+ * a global Writer instance for print! & println!
+ */
+
 lazy_static! {
     pub static ref WRITER: Mutex<Writer> = Mutex::new(Writer {
         column_position: 0,
@@ -11,6 +19,11 @@ lazy_static! {
         buffer: unsafe { &mut *(0xb8000 as *mut Buffer) },
     });
 }
+
+
+/*
+ * implementation of VGA buffer character-code -> color + ascii
+ */
 
 // standard color pallete of VGA text mode
 #[allow(dead_code)] // allow some variants of enum to be unused
@@ -46,7 +59,6 @@ impl ColorCode {
     }
 }
 
-
 // full screen character with ASCII character and its color
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)] // use C struct layout
@@ -54,6 +66,10 @@ struct ScreenChar {
     ascii_char: u8,
     color_code: ColorCode,
 }
+
+/*
+ * implementation of buffer struct and writer class
+ */
 
 const BUFFER_HEIGHT: usize = 25;
 const BUFFER_WIDTH: usize = 80;
@@ -146,7 +162,16 @@ impl fmt::Write for Writer {
     }
 }
 
-// definings custom implementations for using print!() and println!() macros [only syntax, thus nearly copied from docs]
+/*
+ * macros for print!() & println!()
+ */
+
+#[doc(hidden)]
+pub fn _print(args: fmt::Arguments) {
+    use core::fmt::Write;
+    WRITER.lock().write_fmt(args).unwrap();
+}
+
 #[macro_export]
 macro_rules! print {
     ($($arg:tt)*) => ($crate::vga_buffer::_print(format_args!($($arg)*)));
@@ -158,12 +183,9 @@ macro_rules! println {
     ($($arg:tt)*) => ($crate::print!("{}\n", format_args!($($arg)*)));
 }
 
-#[doc(hidden)]
-pub fn _print(args: fmt::Arguments) {
-    use core::fmt::Write;
-    WRITER.lock().write_fmt(args).unwrap();
-}
-
+/*
+ * test cases
+ */
 
 // test cases
 #[test_case] // did println panic?

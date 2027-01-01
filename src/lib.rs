@@ -9,7 +9,11 @@ pub mod vga_buffer;
 
 use core::panic::PanicInfo;
 
-/// Entry point for `cargo test`
+
+/*
+ *Entry point for `cargo test`
+ */
+
 #[cfg(test)]
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
@@ -17,10 +21,25 @@ pub extern "C" fn _start() -> ! {
     loop {}
 }
 
+
+/*
+ * Panic is handled through panic -> test_panic_handler
+ * test_runner handles test-cases using type Testable for consistency in printing
+ */
+
+// panic handlers for lib.rs (one fn is public which can be used through module <aerugo_os::__>)
 #[cfg(test)]
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     test_panic_handler(info)
+}
+
+pub fn test_panic_handler(info: &PanicInfo) -> ! {
+    serial_println!("[failed]\n");
+    serial_println!("Error: {}\n", info);
+
+    exit_qemu(QemuExitCode::Failed);
+    loop {}
 }
 
 // tester function - takes an array of test functions and asserts all in a for loop
@@ -34,20 +53,7 @@ pub fn test_runner(tests: &[&dyn Testable]) {
     exit_qemu(QemuExitCode::Success);
 }
 
-pub fn test_panic_handler(info: &PanicInfo) -> ! {
-    serial_println!("[failed]\n");
-    serial_println!("Error: {}\n", info);
-
-    exit_qemu(QemuExitCode::Failed);
-    loop {}
-}
-
-#[test_case]
-fn trivial_assertion() {
-    assert_eq!(1, 1);
-}
-
-// makes it easier for testcases to print their status instead of manually adding serial_print!();
+// custom type for test-case functions
 pub trait Testable {
     fn run(&self) -> ();
 }
@@ -63,7 +69,11 @@ where
     }
 }
 
-// implementation for exiting QEMU using port-mapped I/O using Port abstraction by x86_64 crate
+
+/*
+ * implementation for exiting QEMU using port-mapped I/O using Port abstraction by x86_64 crate
+ */
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum QemuExitCode {
@@ -78,4 +88,14 @@ pub fn exit_qemu(exit_code: QemuExitCode) {
         let mut port = Port::new(0xf4);
         port.write(exit_code as u32);
     }
+}
+
+
+/*
+ * test cases
+ */
+
+#[test_case]
+fn trivial_assertion() {
+    assert_eq!(1, 1);
 }
